@@ -1,17 +1,28 @@
 
 --========================================
--- AUTO KICK TIMER V2
+-- AUTO KICK TIMER V3
+-- HOURS + MINUTES + SECONDS
 -- MOBILE UI + FLOAT BUTTON + COUNTDOWN
 --========================================
 
 local Players = game:GetService("Players")
 local Player = Players.LocalPlayer
 local CoreGui = game:GetService("CoreGui")
+local UIS = game:GetService("UserInputService")
 
+-- GUI
 local ScreenGui = Instance.new("ScreenGui")
 ScreenGui.Name = "AutoKickTimer"
 ScreenGui.ResetOnSpawn = false
-ScreenGui.Parent = CoreGui
+
+local parent = CoreGui
+pcall(function()
+    if gethui then
+        parent = gethui()
+    end
+end)
+
+ScreenGui.Parent = parent
 
 local function Corner(obj, radius)
     local c = Instance.new("UICorner")
@@ -21,8 +32,8 @@ end
 
 -- MAIN MENU
 local Frame = Instance.new("Frame")
-Frame.Size = UDim2.fromOffset(230, 205)
-Frame.Position = UDim2.new(0.5, -115, 0.5, -102)
+Frame.Size = UDim2.fromOffset(250, 245)
+Frame.Position = UDim2.new(0.5, -125, 0.5, -122)
 Frame.BackgroundColor3 = Color3.fromRGB(25,27,35)
 Frame.Parent = ScreenGui
 Corner(Frame, 12)
@@ -36,32 +47,50 @@ Title.TextColor3 = Color3.new(1,1,1)
 Title.TextSize = 16
 Title.Parent = Frame
 
--- TIME INPUT
-local TimeBox = Instance.new("TextBox")
-TimeBox.Size = UDim2.new(1,-30,0,35)
-TimeBox.Position = UDim2.new(0,15,0,42)
-TimeBox.BackgroundColor3 = Color3.fromRGB(45,48,60)
-TimeBox.TextColor3 = Color3.new(1,1,1)
-TimeBox.PlaceholderText = "الوقت بالثواني"
-TimeBox.Text = "300"
-TimeBox.TextSize = 15
-TimeBox.Parent = Frame
-Corner(TimeBox,8)
+-- TIME INPUT CREATOR
+local function CreateTimeBox(name, x, default)
+    local box = Instance.new("TextBox")
+    box.Size = UDim2.fromOffset(65,38)
+    box.Position = UDim2.fromOffset(x,48)
+    box.BackgroundColor3 = Color3.fromRGB(45,48,60)
+    box.TextColor3 = Color3.new(1,1,1)
+    box.PlaceholderText = name
+    box.Text = tostring(default)
+    box.TextSize = 16
+    box.ClearTextOnFocus = false
+    box.Parent = Frame
+    Corner(box,8)
+
+    local label = Instance.new("TextLabel")
+    label.Size = UDim2.fromOffset(65,20)
+    label.Position = UDim2.fromOffset(x,87)
+    label.BackgroundTransparency = 1
+    label.Text = name
+    label.TextColor3 = Color3.new(1,1,1)
+    label.TextSize = 12
+    label.Parent = Frame
+
+    return box
+end
+
+local HoursBox = CreateTimeBox("ساعة", 15, 0)
+local MinutesBox = CreateTimeBox("دقيقة", 92, 5)
+local SecondsBox = CreateTimeBox("ثانية", 169, 0)
 
 -- COUNTDOWN
 local Countdown = Instance.new("TextLabel")
-Countdown.Size = UDim2.new(1,0,0,35)
-Countdown.Position = UDim2.new(0,0,0,82)
+Countdown.Size = UDim2.new(1,0,0,40)
+Countdown.Position = UDim2.fromOffset(0,112)
 Countdown.BackgroundTransparency = 1
-Countdown.Text = "05:00"
+Countdown.Text = "00:05:00"
 Countdown.TextColor3 = Color3.fromRGB(80,220,140)
-Countdown.TextSize = 22
+Countdown.TextSize = 24
 Countdown.Parent = Frame
 
 -- START BUTTON
 local Start = Instance.new("TextButton")
 Start.Size = UDim2.new(1,-30,0,35)
-Start.Position = UDim2.new(0,15,0,123)
+Start.Position = UDim2.fromOffset(15,155)
 Start.BackgroundColor3 = Color3.fromRGB(35,170,95)
 Start.TextColor3 = Color3.new(1,1,1)
 Start.Text = "تشغيل المؤقت"
@@ -72,7 +101,7 @@ Corner(Start,8)
 -- STATUS
 local Status = Instance.new("TextLabel")
 Status.Size = UDim2.new(1,0,0,30)
-Status.Position = UDim2.new(0,0,0,165)
+Status.Position = UDim2.fromOffset(0,197)
 Status.BackgroundTransparency = 1
 Status.TextColor3 = Color3.new(1,1,1)
 Status.Text = "متوقف"
@@ -91,7 +120,7 @@ Float.Parent = ScreenGui
 Corner(Float,12)
 
 -- SHOW / HIDE
-Float.MouseButton1Click:Connect(function()
+Float.Activated:Connect(function()
     Frame.Visible = not Frame.Visible
 end)
 
@@ -122,9 +151,10 @@ local function MakeDraggable(obj, handle)
         end
     end)
 
-    game:GetService("UserInputService").InputChanged:Connect(function(input)
+    UIS.InputChanged:Connect(function(input)
         if dragging and (input == dragInput or input.UserInputType == Enum.UserInputType.Touch) then
             local delta = input.Position - startInput
+
             obj.Position = UDim2.new(
                 startPos.X.Scale,
                 startPos.X.Offset + delta.X,
@@ -142,56 +172,76 @@ MakeDraggable(Float, Float)
 local running = false
 local token = 0
 
-local function FormatTime(seconds)
-    local minutes = math.floor(seconds / 60)
-    local secs = seconds % 60
-    return string.format("%02d:%02d", minutes, secs)
+local function FormatTime(total)
+    local hours = math.floor(total / 3600)
+    local minutes = math.floor((total % 3600) / 60)
+    local seconds = total % 60
+
+    return string.format("%02d:%02d:%02d", hours, minutes, seconds)
 end
 
-Start.MouseButton1Click:Connect(function()
+Start.Activated:Connect(function()
 
     if running then
         running = false
         token += 1
+
         Start.Text = "تشغيل المؤقت"
         Status.Text = "تم الإيقاف"
-        Countdown.Text = "00:00"
+        Countdown.Text = "00:00:00"
         return
     end
 
-    local seconds = tonumber(TimeBox.Text)
+    local hours = tonumber(HoursBox.Text)
+    local minutes = tonumber(MinutesBox.Text)
+    local seconds = tonumber(SecondsBox.Text)
 
-    if not seconds or seconds <= 0 or seconds > 86400 then
-        Status.Text = "أدخل وقتاً من 1 إلى 86400"
+    if not hours or not minutes or not seconds
+    or hours < 0 or minutes < 0 or seconds < 0
+    or hours % 1 ~= 0 or minutes % 1 ~= 0 or seconds % 1 ~= 0
+    or minutes > 59 or seconds > 59 then
+
+        Status.Text = "تحقق من الوقت المدخل"
+        return
+    end
+
+    local total = hours * 3600 + minutes * 60 + seconds
+
+    if total <= 0 or total > 86400 then
+        Status.Text = "الوقت من ثانية إلى 24 ساعة"
         return
     end
 
     running = true
     token += 1
+
     local myToken = token
+    local endTime = os.clock() + total
 
     Start.Text = "إلغاء المؤقت"
     Status.Text = "المؤقت يعمل"
 
     task.spawn(function()
-        local endTime = os.clock() + seconds
 
         while running and token == myToken do
-            local remaining = math.max(0, math.ceil(endTime - os.clock()))
+
+            local remaining = math.max(
+                0,
+                math.ceil(endTime - os.clock())
+            )
 
             Countdown.Text = FormatTime(remaining)
 
             if remaining <= 0 then
                 running = false
+                Start.Text = "تشغيل المؤقت"
+                Status.Text = "انتهى الوقت"
+
                 Player:Kick("انتهى الوقت المحدد!")
                 break
             end
 
             task.wait(0.2)
-        end
-
-        if token == myToken and not running then
-            Start.Text = "تشغيل المؤقت"
         end
     end)
 end)
