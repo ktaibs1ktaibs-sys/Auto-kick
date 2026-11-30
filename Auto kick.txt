@@ -1,0 +1,197 @@
+
+--========================================
+-- AUTO KICK TIMER V2
+-- MOBILE UI + FLOAT BUTTON + COUNTDOWN
+--========================================
+
+local Players = game:GetService("Players")
+local Player = Players.LocalPlayer
+local CoreGui = game:GetService("CoreGui")
+
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "AutoKickTimer"
+ScreenGui.ResetOnSpawn = false
+ScreenGui.Parent = CoreGui
+
+local function Corner(obj, radius)
+    local c = Instance.new("UICorner")
+    c.CornerRadius = UDim.new(0, radius)
+    c.Parent = obj
+end
+
+-- MAIN MENU
+local Frame = Instance.new("Frame")
+Frame.Size = UDim2.fromOffset(230, 205)
+Frame.Position = UDim2.new(0.5, -115, 0.5, -102)
+Frame.BackgroundColor3 = Color3.fromRGB(25,27,35)
+Frame.Parent = ScreenGui
+Corner(Frame, 12)
+
+-- TITLE
+local Title = Instance.new("TextLabel")
+Title.Size = UDim2.new(1,0,0,35)
+Title.BackgroundTransparency = 1
+Title.Text = "AUTO KICK TIMER"
+Title.TextColor3 = Color3.new(1,1,1)
+Title.TextSize = 16
+Title.Parent = Frame
+
+-- TIME INPUT
+local TimeBox = Instance.new("TextBox")
+TimeBox.Size = UDim2.new(1,-30,0,35)
+TimeBox.Position = UDim2.new(0,15,0,42)
+TimeBox.BackgroundColor3 = Color3.fromRGB(45,48,60)
+TimeBox.TextColor3 = Color3.new(1,1,1)
+TimeBox.PlaceholderText = "الوقت بالثواني"
+TimeBox.Text = "300"
+TimeBox.TextSize = 15
+TimeBox.Parent = Frame
+Corner(TimeBox,8)
+
+-- COUNTDOWN
+local Countdown = Instance.new("TextLabel")
+Countdown.Size = UDim2.new(1,0,0,35)
+Countdown.Position = UDim2.new(0,0,0,82)
+Countdown.BackgroundTransparency = 1
+Countdown.Text = "05:00"
+Countdown.TextColor3 = Color3.fromRGB(80,220,140)
+Countdown.TextSize = 22
+Countdown.Parent = Frame
+
+-- START BUTTON
+local Start = Instance.new("TextButton")
+Start.Size = UDim2.new(1,-30,0,35)
+Start.Position = UDim2.new(0,15,0,123)
+Start.BackgroundColor3 = Color3.fromRGB(35,170,95)
+Start.TextColor3 = Color3.new(1,1,1)
+Start.Text = "تشغيل المؤقت"
+Start.TextSize = 15
+Start.Parent = Frame
+Corner(Start,8)
+
+-- STATUS
+local Status = Instance.new("TextLabel")
+Status.Size = UDim2.new(1,0,0,30)
+Status.Position = UDim2.new(0,0,0,165)
+Status.BackgroundTransparency = 1
+Status.TextColor3 = Color3.new(1,1,1)
+Status.Text = "متوقف"
+Status.TextSize = 13
+Status.Parent = Frame
+
+-- FLOAT BUTTON
+local Float = Instance.new("TextButton")
+Float.Size = UDim2.fromOffset(55,45)
+Float.Position = UDim2.new(1,-75,0.5,0)
+Float.BackgroundColor3 = Color3.fromRGB(40,110,210)
+Float.Text = "AFK"
+Float.TextColor3 = Color3.new(1,1,1)
+Float.TextSize = 17
+Float.Parent = ScreenGui
+Corner(Float,12)
+
+-- SHOW / HIDE
+Float.MouseButton1Click:Connect(function()
+    Frame.Visible = not Frame.Visible
+end)
+
+-- DRAG SUPPORT
+local function MakeDraggable(obj, handle)
+    local dragging = false
+    local startPos, startInput, dragInput
+
+    handle.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1
+        or input.UserInputType == Enum.UserInputType.Touch then
+            dragging = true
+            startInput = input.Position
+            startPos = obj.Position
+
+            input.Changed:Connect(function()
+                if input.UserInputState == Enum.UserInputState.End then
+                    dragging = false
+                end
+            end)
+        end
+    end)
+
+    handle.InputChanged:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseMovement
+        or input.UserInputType == Enum.UserInputType.Touch then
+            dragInput = input
+        end
+    end)
+
+    game:GetService("UserInputService").InputChanged:Connect(function(input)
+        if dragging and (input == dragInput or input.UserInputType == Enum.UserInputType.Touch) then
+            local delta = input.Position - startInput
+            obj.Position = UDim2.new(
+                startPos.X.Scale,
+                startPos.X.Offset + delta.X,
+                startPos.Y.Scale,
+                startPos.Y.Offset + delta.Y
+            )
+        end
+    end)
+end
+
+MakeDraggable(Frame, Title)
+MakeDraggable(Float, Float)
+
+-- TIMER
+local running = false
+local token = 0
+
+local function FormatTime(seconds)
+    local minutes = math.floor(seconds / 60)
+    local secs = seconds % 60
+    return string.format("%02d:%02d", minutes, secs)
+end
+
+Start.MouseButton1Click:Connect(function()
+
+    if running then
+        running = false
+        token += 1
+        Start.Text = "تشغيل المؤقت"
+        Status.Text = "تم الإيقاف"
+        Countdown.Text = "00:00"
+        return
+    end
+
+    local seconds = tonumber(TimeBox.Text)
+
+    if not seconds or seconds <= 0 or seconds > 86400 then
+        Status.Text = "أدخل وقتاً من 1 إلى 86400"
+        return
+    end
+
+    running = true
+    token += 1
+    local myToken = token
+
+    Start.Text = "إلغاء المؤقت"
+    Status.Text = "المؤقت يعمل"
+
+    task.spawn(function()
+        local endTime = os.clock() + seconds
+
+        while running and token == myToken do
+            local remaining = math.max(0, math.ceil(endTime - os.clock()))
+
+            Countdown.Text = FormatTime(remaining)
+
+            if remaining <= 0 then
+                running = false
+                Player:Kick("انتهى الوقت المحدد!")
+                break
+            end
+
+            task.wait(0.2)
+        end
+
+        if token == myToken and not running then
+            Start.Text = "تشغيل المؤقت"
+        end
+    end)
+end)
