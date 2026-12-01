@@ -1,8 +1,11 @@
 
 --========================================
--- AUTO KICK TIMER V3
--- HOURS + MINUTES + SECONDS
--- MOBILE UI + FLOAT BUTTON + COUNTDOWN
+-- AUTO KICK TIMER V4
+-- PREMIUM UI
+-- DELETE CONFIRMATION
+-- DUPLICATE PROTECTION
+-- SCREEN BOUNDARY PROTECTION
+-- FULL SHUTDOWN SYSTEM
 --========================================
 
 local Players = game:GetService("Players")
@@ -10,238 +13,723 @@ local Player = Players.LocalPlayer
 local CoreGui = game:GetService("CoreGui")
 local UIS = game:GetService("UserInputService")
 
--- GUI
-local ScreenGui = Instance.new("ScreenGui")
-ScreenGui.Name = "AutoKickTimer"
-ScreenGui.ResetOnSpawn = false
+local ENV = (getgenv and getgenv()) or _G
+local SCRIPT_KEY = "AUTO_KICK_TIMER_V4"
 
-local parent = CoreGui
-pcall(function()
-    if gethui then
-        parent = gethui()
+--========================================
+-- START SCRIPT
+--========================================
+
+local function StartScript()
+
+    local running = false
+    local token = 0
+    local closed = false
+    local Connections = {}
+
+    local function Connect(signal, callback)
+        local connection = signal:Connect(callback)
+        table.insert(Connections, connection)
+        return connection
     end
-end)
 
-ScreenGui.Parent = parent
+    --====================================
+    -- GUI PARENT
+    --====================================
 
-local function Corner(obj, radius)
-    local c = Instance.new("UICorner")
-    c.CornerRadius = UDim.new(0, radius)
-    c.Parent = obj
-end
+    local parent = CoreGui
 
--- MAIN MENU
-local Frame = Instance.new("Frame")
-Frame.Size = UDim2.fromOffset(250, 245)
-Frame.Position = UDim2.new(0.5, -125, 0.5, -122)
-Frame.BackgroundColor3 = Color3.fromRGB(25,27,35)
-Frame.Parent = ScreenGui
-Corner(Frame, 12)
+    pcall(function()
+        if gethui then
+            parent = gethui()
+        end
+    end)
 
--- TITLE
-local Title = Instance.new("TextLabel")
-Title.Size = UDim2.new(1,0,0,35)
-Title.BackgroundTransparency = 1
-Title.Text = "AUTO KICK TIMER"
-Title.TextColor3 = Color3.new(1,1,1)
-Title.TextSize = 16
-Title.Parent = Frame
+    --====================================
+    -- GUI
+    --====================================
 
--- TIME INPUT CREATOR
-local function CreateTimeBox(name, x, default)
-    local box = Instance.new("TextBox")
-    box.Size = UDim2.fromOffset(65,38)
-    box.Position = UDim2.fromOffset(x,48)
-    box.BackgroundColor3 = Color3.fromRGB(45,48,60)
-    box.TextColor3 = Color3.new(1,1,1)
-    box.PlaceholderText = name
-    box.Text = tostring(default)
-    box.TextSize = 16
-    box.ClearTextOnFocus = false
-    box.Parent = Frame
-    Corner(box,8)
+    local ScreenGui = Instance.new("ScreenGui")
+    ScreenGui.Name = "AutoKickTimer"
+    ScreenGui.ResetOnSpawn = false
+    ScreenGui.DisplayOrder = 999
+    ScreenGui.Parent = parent
 
-    local label = Instance.new("TextLabel")
-    label.Size = UDim2.fromOffset(65,20)
-    label.Position = UDim2.fromOffset(x,87)
-    label.BackgroundTransparency = 1
-    label.Text = name
-    label.TextColor3 = Color3.new(1,1,1)
-    label.TextSize = 12
-    label.Parent = Frame
+    local function Corner(obj, radius)
+        local c = Instance.new("UICorner")
+        c.CornerRadius = UDim.new(0, radius)
+        c.Parent = obj
+    end
 
-    return box
-end
+    local function Stroke(obj, color, thickness)
+        local s = Instance.new("UIStroke")
+        s.Color = color
+        s.Thickness = thickness or 1
+        s.Transparency = 0
+        s.Parent = obj
+    end
 
-local HoursBox = CreateTimeBox("ساعة", 15, 0)
-local MinutesBox = CreateTimeBox("دقيقة", 92, 5)
-local SecondsBox = CreateTimeBox("ثانية", 169, 0)
+    local function Gradient(obj, color1, color2, rotation)
+        local g = Instance.new("UIGradient")
+        g.Color = ColorSequence.new({
+            ColorSequenceKeypoint.new(0, color1),
+            ColorSequenceKeypoint.new(1, color2)
+        })
+        g.Rotation = rotation or 0
+        g.Parent = obj
+    end
 
--- COUNTDOWN
-local Countdown = Instance.new("TextLabel")
-Countdown.Size = UDim2.new(1,0,0,40)
-Countdown.Position = UDim2.fromOffset(0,112)
-Countdown.BackgroundTransparency = 1
-Countdown.Text = "00:05:00"
-Countdown.TextColor3 = Color3.fromRGB(80,220,140)
-Countdown.TextSize = 24
-Countdown.Parent = Frame
+    local function MakeLabel(parentObj, text, size, position, fontSize, color)
+        local label = Instance.new("TextLabel")
+        label.Size = size
+        label.Position = position
+        label.BackgroundTransparency = 1
+        label.Text = text
+        label.TextColor3 = color or Color3.new(1,1,1)
+        label.TextSize = fontSize
+        label.Font = Enum.Font.GothamMedium
+        label.Parent = parentObj
+        return label
+    end
 
--- START BUTTON
-local Start = Instance.new("TextButton")
-Start.Size = UDim2.new(1,-30,0,35)
-Start.Position = UDim2.fromOffset(15,155)
-Start.BackgroundColor3 = Color3.fromRGB(35,170,95)
-Start.TextColor3 = Color3.new(1,1,1)
-Start.Text = "تشغيل المؤقت"
-Start.TextSize = 15
-Start.Parent = Frame
-Corner(Start,8)
+    --====================================
+    -- MAIN FRAME
+    --====================================
 
--- STATUS
-local Status = Instance.new("TextLabel")
-Status.Size = UDim2.new(1,0,0,30)
-Status.Position = UDim2.fromOffset(0,197)
-Status.BackgroundTransparency = 1
-Status.TextColor3 = Color3.new(1,1,1)
-Status.Text = "متوقف"
-Status.TextSize = 13
-Status.Parent = Frame
+    local Frame = Instance.new("Frame")
+    Frame.Size = UDim2.fromOffset(280,310)
+    Frame.Position = UDim2.new(0.5,-140,0.5,-155)
+    Frame.BackgroundColor3 = Color3.fromRGB(17,20,32)
+    Frame.BorderSizePixel = 0
+    Frame.Parent = ScreenGui
+    Corner(Frame,18)
+    Stroke(Frame,Color3.fromRGB(75,95,160),1.5)
 
--- FLOAT BUTTON
-local Float = Instance.new("TextButton")
-Float.Size = UDim2.fromOffset(55,45)
-Float.Position = UDim2.new(1,-75,0.5,0)
-Float.BackgroundColor3 = Color3.fromRGB(40,110,210)
-Float.Text = "AFK"
-Float.TextColor3 = Color3.new(1,1,1)
-Float.TextSize = 17
-Float.Parent = ScreenGui
-Corner(Float,12)
+    --====================================
+    -- HEADER
+    --====================================
 
--- SHOW / HIDE
-Float.Activated:Connect(function()
-    Frame.Visible = not Frame.Visible
-end)
+    local Header = Instance.new("Frame")
+    Header.Size = UDim2.new(1,0,0,48)
+    Header.BackgroundColor3 = Color3.fromRGB(35,43,72)
+    Header.BorderSizePixel = 0
+    Header.Parent = Frame
+    Corner(Header,18)
+    Gradient(Header,Color3.fromRGB(47,75,135),Color3.fromRGB(77,55,145),0)
 
--- DRAG SUPPORT
-local function MakeDraggable(obj, handle)
-    local dragging = false
-    local startPos, startInput, dragInput
+    local HeaderCover = Instance.new("Frame")
+    HeaderCover.Size = UDim2.new(1,0,0,15)
+    HeaderCover.Position = UDim2.new(0,0,1,-15)
+    HeaderCover.BackgroundColor3 = Color3.fromRGB(62,64,140)
+    HeaderCover.BorderSizePixel = 0
+    HeaderCover.Parent = Header
 
-    handle.InputBegan:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.MouseButton1
-        or input.UserInputType == Enum.UserInputType.Touch then
-            dragging = true
-            startInput = input.Position
-            startPos = obj.Position
+    local Title = MakeLabel(
+        Header,
+        "⏱  AUTO KICK TIMER",
+        UDim2.new(1,-20,1,0),
+        UDim2.fromOffset(10,0),
+        16,
+        Color3.fromRGB(255,255,255)
+    )
+    Title.Font = Enum.Font.GothamBold
 
-            input.Changed:Connect(function()
-                if input.UserInputState == Enum.UserInputState.End then
-                    dragging = false
+    MakeLabel(
+        Frame,
+        "حدد الوقت الذي تريد البقاء فيه",
+        UDim2.new(1,-20,0,22),
+        UDim2.fromOffset(10,53),
+        11,
+        Color3.fromRGB(155,165,190)
+    )
+
+    --====================================
+    -- TIME INPUT
+    --====================================
+
+    local function CreateTimeBox(name, x, default)
+
+        local card = Instance.new("Frame")
+        card.Size = UDim2.fromOffset(76,72)
+        card.Position = UDim2.fromOffset(x,82)
+        card.BackgroundColor3 = Color3.fromRGB(29,35,53)
+        card.BorderSizePixel = 0
+        card.Parent = Frame
+        Corner(card,12)
+        Stroke(card,Color3.fromRGB(65,80,120),1)
+
+        local box = Instance.new("TextBox")
+        box.Size = UDim2.new(1,-10,0,38)
+        box.Position = UDim2.fromOffset(5,5)
+        box.BackgroundColor3 = Color3.fromRGB(40,49,73)
+        box.TextColor3 = Color3.fromRGB(255,255,255)
+        box.PlaceholderText = name
+        box.Text = tostring(default)
+        box.TextSize = 18
+        box.Font = Enum.Font.GothamBold
+        box.ClearTextOnFocus = false
+        box.Parent = card
+        Corner(box,8)
+
+        MakeLabel(
+            card,
+            name,
+            UDim2.new(1,0,0,22),
+            UDim2.fromOffset(0,45),
+            11,
+            Color3.fromRGB(165,180,210)
+        )
+
+        return box
+    end
+
+    local HoursBox = CreateTimeBox("ساعة",12,0)
+    local MinutesBox = CreateTimeBox("دقيقة",102,5)
+    local SecondsBox = CreateTimeBox("ثانية",192,0)
+
+    --====================================
+    -- COUNTDOWN CARD
+    --====================================
+
+    local TimerCard = Instance.new("Frame")
+    TimerCard.Size = UDim2.new(1,-24,0,65)
+    TimerCard.Position = UDim2.fromOffset(12,165)
+    TimerCard.BackgroundColor3 = Color3.fromRGB(25,39,48)
+    TimerCard.BorderSizePixel = 0
+    TimerCard.Parent = Frame
+    Corner(TimerCard,12)
+    Stroke(TimerCard,Color3.fromRGB(55,155,125),1)
+
+    MakeLabel(
+        TimerCard,
+        "الوقت المتبقي",
+        UDim2.new(1,0,0,19),
+        UDim2.fromOffset(0,5),
+        11,
+        Color3.fromRGB(145,190,175)
+    )
+
+    local Countdown = MakeLabel(
+        TimerCard,
+        "00:05:00",
+        UDim2.new(1,0,0,36),
+        UDim2.fromOffset(0,24),
+        25,
+        Color3.fromRGB(90,240,165)
+    )
+    Countdown.Font = Enum.Font.GothamBold
+
+    --====================================
+    -- START BUTTON
+    --====================================
+
+    local Start = Instance.new("TextButton")
+    Start.Size = UDim2.new(1,-24,0,38)
+    Start.Position = UDim2.fromOffset(12,239)
+    Start.BackgroundColor3 = Color3.fromRGB(25,160,105)
+    Start.TextColor3 = Color3.new(1,1,1)
+    Start.Text = "▶  تشغيل المؤقت"
+    Start.TextSize = 14
+    Start.Font = Enum.Font.GothamBold
+    Start.Parent = Frame
+    Corner(Start,10)
+    Gradient(Start,Color3.fromRGB(30,185,120),Color3.fromRGB(20,125,100),0)
+
+    --====================================
+    -- STATUS
+    --====================================
+
+    local Status = MakeLabel(
+        Frame,
+        "● متوقف",
+        UDim2.new(1,-20,0,20),
+        UDim2.fromOffset(10,280),
+        11,
+        Color3.fromRGB(175,185,205)
+    )
+    Status.TextXAlignment = Enum.TextXAlignment.Center
+
+    --====================================
+    -- CLOSE SCRIPT BUTTON
+    --====================================
+
+    local CloseScript = Instance.new("TextButton")
+    CloseScript.Size = UDim2.fromOffset(30,30)
+    CloseScript.Position = UDim2.new(1,-38,0,9)
+    CloseScript.BackgroundColor3 = Color3.fromRGB(190,55,70)
+    CloseScript.TextColor3 = Color3.new(1,1,1)
+    CloseScript.Text = "×"
+    CloseScript.TextSize = 22
+    CloseScript.Font = Enum.Font.GothamBold
+    CloseScript.Parent = Header
+    Corner(CloseScript,9)
+
+    --====================================
+    -- FLOAT BUTTON
+    --====================================
+
+    local Float = Instance.new("TextButton")
+    Float.Size = UDim2.fromOffset(58,48)
+    Float.Position = UDim2.new(1,-78,0.5,0)
+    Float.BackgroundColor3 = Color3.fromRGB(48,90,175)
+    Float.Text = "AFK"
+    Float.TextColor3 = Color3.new(1,1,1)
+    Float.TextSize = 16
+    Float.Font = Enum.Font.GothamBold
+    Float.Parent = ScreenGui
+    Corner(Float,13)
+    Stroke(Float,Color3.fromRGB(115,155,255),1.5)
+    Gradient(Float,Color3.fromRGB(65,115,220),Color3.fromRGB(65,65,165),45)
+
+    --====================================
+    -- SCREEN BOUNDARY PROTECTION
+    --====================================
+
+    local function ProtectBounds(obj)
+
+        if not obj or not obj.Parent then
+            return
+        end
+
+        local camera = workspace.CurrentCamera
+        if not camera then return end
+
+        local viewport = camera.ViewportSize
+        local size = obj.AbsoluteSize
+
+        local minX = -(size.X / 2)
+        local maxX = viewport.X - (size.X / 2)
+
+        local minY = -(size.Y / 2)
+        local maxY = viewport.Y - (size.Y / 2)
+
+        local current = obj.AbsolutePosition
+
+        local x = math.clamp(current.X, minX, maxX)
+        local y = math.clamp(current.Y, minY, maxY)
+
+        if math.abs(current.X - x) > 1
+        or math.abs(current.Y - y) > 1 then
+
+            obj.Position = UDim2.fromOffset(x,y)
+        end
+    end
+
+    local function ProtectAll()
+
+        if closed then return end
+
+        ProtectBounds(Frame)
+        ProtectBounds(Float)
+    end
+
+    --====================================
+    -- DRAG SYSTEM
+    --====================================
+
+    local function MakeDraggable(obj, handle)
+
+        local dragging = false
+        local startPos
+        local startInput
+        local dragInput
+
+        Connect(handle.InputBegan,function(input)
+
+            if input.UserInputType == Enum.UserInputType.MouseButton1
+            or input.UserInputType == Enum.UserInputType.Touch then
+
+                dragging = true
+                startInput = input.Position
+                startPos = obj.Position
+
+                Connect(input.Changed,function()
+
+                    if input.UserInputState == Enum.UserInputState.End then
+                        dragging = false
+                        ProtectBounds(obj)
+                    end
+                end)
+            end
+        end)
+
+        Connect(handle.InputChanged,function(input)
+
+            if input.UserInputType == Enum.UserInputType.MouseMovement
+            or input.UserInputType == Enum.UserInputType.Touch then
+
+                dragInput = input
+            end
+        end)
+
+        Connect(UIS.InputChanged,function(input)
+
+            if dragging and
+            (input == dragInput or input.UserInputType == Enum.UserInputType.Touch) then
+
+                local delta = input.Position - startInput
+
+                obj.Position = UDim2.new(
+                    startPos.X.Scale,
+                    startPos.X.Offset + delta.X,
+                    startPos.Y.Scale,
+                    startPos.Y.Offset + delta.Y
+                )
+
+                ProtectBounds(obj)
+            end
+        end)
+    end
+
+    MakeDraggable(Frame,Header)
+    MakeDraggable(Float,Float)
+
+    --====================================
+    -- FLOAT SHOW / HIDE
+    --====================================
+
+    Connect(Float.Activated,function()
+
+        if closed then return end
+
+        Frame.Visible = not Frame.Visible
+    end)
+
+    --====================================
+    -- TIME FORMAT
+    --====================================
+
+    local function FormatTime(total)
+
+        local hours = math.floor(total / 3600)
+        local minutes = math.floor((total % 3600) / 60)
+        local seconds = total % 60
+
+        return string.format(
+            "%02d:%02d:%02d",
+            hours,
+            minutes,
+            seconds
+        )
+    end
+
+    --====================================
+    -- TIMER - ORIGINAL LOGIC
+    --====================================
+
+    Connect(Start.Activated,function()
+
+        if closed then return end
+
+        if running then
+
+            running = false
+            token += 1
+
+            Start.Text = "▶  تشغيل المؤقت"
+            Status.Text = "● تم الإيقاف"
+            Countdown.Text = "00:00:00"
+
+            return
+        end
+
+        local hours = tonumber(HoursBox.Text)
+        local minutes = tonumber(MinutesBox.Text)
+        local seconds = tonumber(SecondsBox.Text)
+
+        if not hours or not minutes or not seconds
+        or hours < 0 or minutes < 0 or seconds < 0
+        or hours % 1 ~= 0
+        or minutes % 1 ~= 0
+        or seconds % 1 ~= 0
+        or minutes > 59 or seconds > 59 then
+
+            Status.Text = "● تحقق من الوقت المدخل"
+            return
+        end
+
+        local total = hours * 3600 + minutes * 60 + seconds
+
+        if total <= 0 or total > 86400 then
+
+            Status.Text = "● الوقت من ثانية إلى 24 ساعة"
+            return
+        end
+
+        running = true
+        token += 1
+
+        local myToken = token
+        local endTime = os.clock() + total
+
+        Start.Text = "■  إلغاء المؤقت"
+        Status.Text = "● المؤقت يعمل"
+
+        task.spawn(function()
+
+            while running and token == myToken and not closed do
+
+                local remaining = math.max(
+                    0,
+                    math.ceil(endTime - os.clock())
+                )
+
+                Countdown.Text = FormatTime(remaining)
+
+                if remaining <= 0 then
+
+                    running = false
+                    Start.Text = "▶  تشغيل المؤقت"
+                    Status.Text = "● انتهى الوقت"
+
+                    Player:Kick("انتهى الوقت المحدد!")
+                    break
                 end
-            end)
-        end
+
+                task.wait(0.2)
+            end
+        end)
     end)
 
-    handle.InputChanged:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.MouseMovement
-        or input.UserInputType == Enum.UserInputType.Touch then
-            dragInput = input
-        end
-    end)
+    --====================================
+    -- FULL SHUTDOWN
+    --====================================
 
-    UIS.InputChanged:Connect(function(input)
-        if dragging and (input == dragInput or input.UserInputType == Enum.UserInputType.Touch) then
-            local delta = input.Position - startInput
+    local State = {}
 
-            obj.Position = UDim2.new(
-                startPos.X.Scale,
-                startPos.X.Offset + delta.X,
-                startPos.Y.Scale,
-                startPos.Y.Offset + delta.Y
-            )
-        end
-    end)
-end
+    local function Shutdown()
 
-MakeDraggable(Frame, Title)
-MakeDraggable(Float, Float)
+        if closed then return end
 
--- TIMER
-local running = false
-local token = 0
-
-local function FormatTime(total)
-    local hours = math.floor(total / 3600)
-    local minutes = math.floor((total % 3600) / 60)
-    local seconds = total % 60
-
-    return string.format("%02d:%02d:%02d", hours, minutes, seconds)
-end
-
-Start.Activated:Connect(function()
-
-    if running then
+        closed = true
         running = false
         token += 1
 
-        Start.Text = "تشغيل المؤقت"
-        Status.Text = "تم الإيقاف"
-        Countdown.Text = "00:00:00"
-        return
-    end
+        for _,connection in ipairs(Connections) do
 
-    local hours = tonumber(HoursBox.Text)
-    local minutes = tonumber(MinutesBox.Text)
-    local seconds = tonumber(SecondsBox.Text)
-
-    if not hours or not minutes or not seconds
-    or hours < 0 or minutes < 0 or seconds < 0
-    or hours % 1 ~= 0 or minutes % 1 ~= 0 or seconds % 1 ~= 0
-    or minutes > 59 or seconds > 59 then
-
-        Status.Text = "تحقق من الوقت المدخل"
-        return
-    end
-
-    local total = hours * 3600 + minutes * 60 + seconds
-
-    if total <= 0 or total > 86400 then
-        Status.Text = "الوقت من ثانية إلى 24 ساعة"
-        return
-    end
-
-    running = true
-    token += 1
-
-    local myToken = token
-    local endTime = os.clock() + total
-
-    Start.Text = "إلغاء المؤقت"
-    Status.Text = "المؤقت يعمل"
-
-    task.spawn(function()
-
-        while running and token == myToken do
-
-            local remaining = math.max(
-                0,
-                math.ceil(endTime - os.clock())
-            )
-
-            Countdown.Text = FormatTime(remaining)
-
-            if remaining <= 0 then
-                running = false
-                Start.Text = "تشغيل المؤقت"
-                Status.Text = "انتهى الوقت"
-
-                Player:Kick("انتهى الوقت المحدد!")
-                break
-            end
-
-            task.wait(0.2)
+            pcall(function()
+                connection:Disconnect()
+            end)
         end
+
+        table.clear(Connections)
+
+        pcall(function()
+            ScreenGui:Destroy()
+        end)
+
+        if ENV[SCRIPT_KEY] == State then
+            ENV[SCRIPT_KEY] = nil
+        end
+    end
+
+    State.shutdown = Shutdown
+    State.gui = ScreenGui
+
+    ENV[SCRIPT_KEY] = State
+
+    --====================================
+    -- DELETE CONFIRMATION
+    --====================================
+
+    local function ShowDeleteConfirmation()
+
+        if closed or ScreenGui:FindFirstChild("DeleteConfirm") then
+            return
+        end
+
+        local Confirm = Instance.new("Frame")
+        Confirm.Name = "DeleteConfirm"
+        Confirm.Size = UDim2.fromOffset(280,155)
+        Confirm.Position = UDim2.new(0.5,-140,0.5,-77)
+        Confirm.BackgroundColor3 = Color3.fromRGB(20,25,40)
+        Confirm.BorderSizePixel = 0
+        Confirm.ZIndex = 20
+        Confirm.Parent = ScreenGui
+        Corner(Confirm,15)
+        Stroke(Confirm,Color3.fromRGB(100,115,180),1.5)
+
+        local Message = Instance.new("TextLabel")
+        Message.Size = UDim2.new(1,-20,0,75)
+        Message.Position = UDim2.fromOffset(10,8)
+        Message.BackgroundTransparency = 1
+        Message.Text = "هل أنت متأكد؟\nسيتم إغلاق السكربت وحذفه نهائياً!"
+        Message.TextColor3 = Color3.new(1,1,1)
+        Message.TextSize = 15
+        Message.Font = Enum.Font.GothamBold
+        Message.TextWrapped = true
+        Message.ZIndex = 21
+        Message.Parent = Confirm
+
+        local Yes = Instance.new("TextButton")
+        Yes.Size = UDim2.fromOffset(110,38)
+        Yes.Position = UDim2.fromOffset(15,102)
+        Yes.BackgroundColor3 = Color3.fromRGB(190,45,60)
+        Yes.Text = "نعم، حذف نهائي"
+        Yes.TextColor3 = Color3.new(1,1,1)
+        Yes.TextSize = 12
+        Yes.Font = Enum.Font.GothamBold
+        Yes.ZIndex = 21
+        Yes.Parent = Confirm
+        Corner(Yes,8)
+
+        local No = Instance.new("TextButton")
+        No.Size = UDim2.fromOffset(110,38)
+        No.Position = UDim2.fromOffset(155,102)
+        No.BackgroundColor3 = Color3.fromRGB(55,100,175)
+        No.Text = "إلغاء"
+        No.TextColor3 = Color3.new(1,1,1)
+        No.TextSize = 14
+        No.Font = Enum.Font.GothamBold
+        No.ZIndex = 21
+        No.Parent = Confirm
+        Corner(No,8)
+
+        Yes.Activated:Connect(function()
+
+            if closed then return end
+
+            Shutdown()
+        end)
+
+        No.Activated:Connect(function()
+
+            if closed then return end
+
+            Confirm:Destroy()
+        end)
+    end
+
+    Connect(CloseScript.Activated,function()
+        ShowDeleteConfirmation()
     end)
-end)
+
+    --====================================
+    -- AUTOMATIC SCREEN PROTECTION
+    --====================================
+
+    Connect(UIS.InputChanged,function()
+        ProtectAll()
+    end)
+
+    local camera = workspace.CurrentCamera
+
+    if camera then
+        Connect(camera:GetPropertyChangedSignal("ViewportSize"),function()
+            ProtectAll()
+        end)
+    end
+
+    ProtectAll()
+
+end
+
+--========================================
+-- DUPLICATE PROTECTION
+--========================================
+
+local Existing = ENV[SCRIPT_KEY]
+
+if Existing
+and Existing.gui
+and Existing.gui.Parent
+and type(Existing.shutdown) == "function" then
+
+    local parent = Existing.gui.Parent
+
+    local ConfirmGui = Instance.new("ScreenGui")
+    ConfirmGui.Name = "AutoKickConfirm"
+    ConfirmGui.ResetOnSpawn = false
+    ConfirmGui.DisplayOrder = 10000
+    ConfirmGui.Parent = parent
+
+    local function ConfirmCorner(obj, radius)
+        local c = Instance.new("UICorner")
+        c.CornerRadius = UDim.new(0, radius)
+        c.Parent = obj
+    end
+
+    local Box = Instance.new("Frame")
+    Box.Size = UDim2.fromOffset(290,165)
+    Box.Position = UDim2.new(0.5,-145,0.5,-82)
+    Box.BackgroundColor3 = Color3.fromRGB(19,23,38)
+    Box.BorderSizePixel = 0
+    Box.Parent = ConfirmGui
+    ConfirmCorner(Box,16)
+
+    local ConfirmStroke = Instance.new("UIStroke")
+    ConfirmStroke.Color = Color3.fromRGB(85,105,170)
+    ConfirmStroke.Thickness = 1.5
+    ConfirmStroke.Parent = Box
+
+    local ConfirmGradient = Instance.new("UIGradient")
+    ConfirmGradient.Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0,Color3.fromRGB(32,43,70)),
+        ColorSequenceKeypoint.new(1,Color3.fromRGB(23,25,43))
+    })
+    ConfirmGradient.Rotation = 45
+    ConfirmGradient.Parent = Box
+
+    local Message = Instance.new("TextLabel")
+    Message.Size = UDim2.new(1,-20,0,85)
+    Message.Position = UDim2.fromOffset(10,5)
+    Message.BackgroundTransparency = 1
+    Message.Text = "السكربت مفعل بالفعل!\nهل تريد تفعيله مرة أخرى؟"
+    Message.TextColor3 = Color3.new(1,1,1)
+    Message.TextSize = 16
+    Message.Font = Enum.Font.GothamBold
+    Message.TextWrapped = true
+    Message.Parent = Box
+
+    local Yes = Instance.new("TextButton")
+    Yes.Size = UDim2.fromOffset(115,38)
+    Yes.Position = UDim2.fromOffset(18,112)
+    Yes.BackgroundColor3 = Color3.fromRGB(25,165,110)
+    Yes.Text = "نعم"
+    Yes.TextColor3 = Color3.new(1,1,1)
+    Yes.TextSize = 14
+    Yes.Font = Enum.Font.GothamBold
+    Yes.Parent = Box
+    ConfirmCorner(Yes,9)
+
+    local Cancel = Instance.new("TextButton")
+    Cancel.Size = UDim2.fromOffset(115,38)
+    Cancel.Position = UDim2.fromOffset(157,112)
+    Cancel.BackgroundColor3 = Color3.fromRGB(185,55,70)
+    Cancel.Text = "إلغاء"
+    Cancel.TextColor3 = Color3.new(1,1,1)
+    Cancel.TextSize = 14
+    Cancel.Font = Enum.Font.GothamBold
+    Cancel.Parent = Box
+    ConfirmCorner(Cancel,9)
+
+    local answered = false
+
+    Yes.Activated:Connect(function()
+
+        if answered then return end
+        answered = true
+
+        ConfirmGui:Destroy()
+
+        pcall(Existing.shutdown)
+        StartScript()
+    end)
+
+    Cancel.Activated:Connect(function()
+
+        if answered then return end
+        answered = true
+
+        ConfirmGui:Destroy()
+    end)
+
+else
+
+    if Existing and type(Existing.shutdown) == "function" then
+        pcall(Existing.shutdown)
+    end
+
+    StartScript()
+
+end
